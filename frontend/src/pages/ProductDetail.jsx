@@ -1,9 +1,12 @@
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import API from "../api";
+import { useCart } from "../context/CartContext";
 
 function ProductDetail() {
   const { id } = useParams();
+  const { addToCart } = useCart();
+
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -47,18 +50,38 @@ function ProductDetail() {
         </div>
 
         <div>
-          <h1 className="text-3xl font-bold text-maroon">{product.name}</h1>
-          <p className="mt-2 text-2xl font-bold text-gold">₹{product.price}</p>
-          <p className="mt-4 text-gray-700">{product.description}</p>
+          <h1 className="text-3xl font-bold text-maroon">
+            {product.name}
+          </h1>
+
+          <p className="mt-2 text-2xl font-bold text-gold">
+            ₹{product.price}
+          </p>
+
+          <p className="mt-4 text-gray-700">
+            {product.description}
+          </p>
 
           <div className="mt-4 space-y-1 text-gray-700">
             <p>Fabric: {product.fabric}</p>
             <p>Color: {product.color}</p>
-            <p className="capitalize">Occasion: {product.occasion}</p>
+            <p className="capitalize">
+              Occasion: {product.occasion}
+            </p>
             <p>
-              {product.stock > 0 ? `In stock (${product.stock})` : "Out of stock"}
+              {product.stock > 0
+                ? `In stock (${product.stock})`
+                : "Out of stock"}
             </p>
           </div>
+
+          <button
+            onClick={() => addToCart(product)}
+            disabled={product.stock === 0}
+            className="mt-6 bg-maroon text-cream px-6 py-2 rounded hover:bg-gold disabled:opacity-50"
+          >
+            Add to Cart
+          </button>
         </div>
       </div>
     </div>
