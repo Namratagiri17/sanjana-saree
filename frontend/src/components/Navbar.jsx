@@ -13,15 +13,30 @@ function Navbar() {
   };
 
   return (
-    <nav className="bg-maroon text-cream px-6 py-4 flex items-center justify-between">
+    <nav className="bg-maroon text-cream px-6 py-4 flex flex-wrap items-center justify-between gap-3">
       <Link to="/" className="text-2xl font-bold text-gold">
         Sanjana Saree Collection
       </Link>
 
-      <div className="flex gap-6 items-center">
+      <div className="flex flex-wrap gap-5 items-center">
         <Link to="/" className="hover:text-gold">Home</Link>
         <Link to="/products" className="hover:text-gold">Sarees</Link>
         <Link to="/cart" className="hover:text-gold">Cart ({totalItems})</Link>
+
+        {user && (
+          <Link to="/orders" className="hover:text-gold">My Orders</Link>
+        )}
+
+        {user?.role === "admin" && (
+          <>
+            <Link to="/admin/products" className="hover:text-gold">
+              Manage Sarees
+            </Link>
+            <Link to="/admin/orders" className="hover:text-gold">
+              Manage Orders
+            </Link>
+          </>
+        )}
 
         {user ? (
           <>
