@@ -12,7 +12,7 @@ function Home() {
     <div>
       <section className="bg-blush text-center py-16 px-6">
         <h1 className="text-4xl md:text-5xl font-bold text-maroon">
-          Sanjana Saree Collection
+          Sanjan Saree Collection 
         </h1>
         <p className="mt-4 text-lg text-gray-700">
           Beautiful sarees for every occasion.

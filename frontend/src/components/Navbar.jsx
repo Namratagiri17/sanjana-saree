@@ -15,7 +15,7 @@ function Navbar() {
   return (
     <nav className="bg-maroon text-cream px-6 py-4 flex flex-wrap items-center justify-between gap-3">
       <Link to="/" className="text-2xl font-bold text-gold">
-        Sanjana Saree Collection
+        Sanjan Saree Collection 
       </Link>
 
       <div className="flex flex-wrap gap-5 items-center">
