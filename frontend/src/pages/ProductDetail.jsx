@@ -2,14 +2,30 @@ import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import API from "../api";
 import { useCart } from "../context/CartContext";
+import { useAuth } from "../context/AuthContext";
 
 function ProductDetail() {
   const { id } = useParams();
   const { addToCart } = useCart();
+  const { user } = useAuth();
 
   const [product, setProduct] = useState(null);
+  const [reviews, setReviews] = useState([]);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [reviewMessage, setReviewMessage] = useState("");
+  const [reviewError, setReviewError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const loadReviews = async () => {
+    try {
+      const { data } = await API.get(`/reviews/${id}`);
+      setReviews(data);
+    } catch {
+      setReviews([]);
+    }
+  };
 
   useEffect(() => {
     const fetchProduct = async () => {
@@ -24,7 +40,29 @@ function ProductDetail() {
     };
 
     fetchProduct();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadReviews();
   }, [id]);
+
+  const handleReviewSubmit = async (e) => {
+    e.preventDefault();
+    setReviewError("");
+    setReviewMessage("");
+    try {
+      await API.post(`/reviews/${id}`, { rating, comment });
+      setComment("");
+      setRating(5);
+      setReviewMessage("Aapka review add ho gaya.");
+      loadReviews();
+    } catch (err) {
+      setReviewError(err.response?.data?.message || "Review nahi ja paya");
+    }
+  };
+
+  const averageRating =
+    reviews.length > 0
+      ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
+      : null;
 
   if (loading) return <p className="p-8 text-center">Loading...</p>;
   if (error) return <p className="p-8 text-center text-red-600">{error}</p>;
@@ -50,28 +88,21 @@ function ProductDetail() {
         </div>
 
         <div>
-          <h1 className="text-3xl font-bold text-maroon">
-            {product.name}
-          </h1>
-
-          <p className="mt-2 text-2xl font-bold text-gold">
-            ₹{product.price}
-          </p>
-
-          <p className="mt-4 text-gray-700">
-            {product.description}
-          </p>
+          <h1 className="text-3xl font-bold text-maroon">{product.name}</h1>
+          {averageRating && (
+            <p className="mt-1 text-gold font-semibold">
+              ★ {averageRating} ({reviews.length} reviews)
+            </p>
+          )}
+          <p className="mt-2 text-2xl font-bold text-gold">₹{product.price}</p>
+          <p className="mt-4 text-gray-700">{product.description}</p>
 
           <div className="mt-4 space-y-1 text-gray-700">
             <p>Fabric: {product.fabric}</p>
             <p>Color: {product.color}</p>
-            <p className="capitalize">
-              Occasion: {product.occasion}
-            </p>
+            <p className="capitalize">Occasion: {product.occasion}</p>
             <p>
-              {product.stock > 0
-                ? `In stock (${product.stock})`
-                : "Out of stock"}
+              {product.stock > 0 ? `In stock (${product.stock})` : "Out of stock"}
             </p>
           </div>
 
@@ -83,6 +114,75 @@ function ProductDetail() {
             Add to Cart
           </button>
         </div>
+      </div>
+
+      <div className="mt-10">
+        <h2 className="text-2xl font-bold text-maroon mb-4">Reviews</h2>
+
+        {user ? (
+          <form
+            onSubmit={handleReviewSubmit}
+            className="bg-white p-4 rounded-lg shadow space-y-3 mb-6"
+          >
+            {reviewMessage && <p className="text-green-700">{reviewMessage}</p>}
+            {reviewError && <p className="text-red-600">{reviewError}</p>}
+
+            <label className="block">
+              Rating:{" "}
+              <select
+                value={rating}
+                onChange={(e) => setRating(Number(e.target.value))}
+                className="border rounded px-2 py-1"
+              >
+                <option value={5}>5 - Excellent</option>
+                <option value={4}>4 - Good</option>
+                <option value={3}>3 - Average</option>
+                <option value={2}>2 - Poor</option>
+                <option value={1}>1 - Bad</option>
+              </select>
+            </label>
+
+            <textarea
+              placeholder="Apna review likho..."
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              className="w-full border rounded px-3 py-2"
+              rows="3"
+              required
+            />
+
+            <button
+              type="submit"
+              className="bg-maroon text-cream px-5 py-2 rounded hover:bg-gold"
+            >
+              Submit Review
+            </button>
+          </form>
+        ) : (
+          <p className="mb-6">
+            Review likhne ke liye{" "}
+            <Link to="/login" className="text-maroon underline">
+              login karo
+            </Link>
+            .
+          </p>
+        )}
+
+        {reviews.length === 0 ? (
+          <p>Abhi koi review nahi hai.</p>
+        ) : (
+          <div className="space-y-3">
+            {reviews.map((r) => (
+              <div key={r._id} className="bg-white p-4 rounded-lg shadow">
+                <div className="flex justify-between">
+                  <p className="font-semibold text-maroon">{r.name}</p>
+                  <p className="text-gold">{"★".repeat(r.rating)}</p>
+                </div>
+                <p className="mt-1 text-gray-700">{r.comment}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
