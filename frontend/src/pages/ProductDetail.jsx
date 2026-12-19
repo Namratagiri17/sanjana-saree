@@ -10,6 +10,7 @@ function ProductDetail() {
   const { user } = useAuth();
 
   const [product, setProduct] = useState(null);
+  const [selected, setSelected] = useState(0);
   const [reviews, setReviews] = useState([]);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -67,6 +68,8 @@ function ProductDetail() {
   if (loading) return <p className="p-8 text-center">Loading...</p>;
   if (error) return <p className="p-8 text-center text-red-600">{error}</p>;
 
+  const images = product.images || [];
+
   return (
     <div className="max-w-5xl mx-auto p-6">
       <Link to="/products" className="text-maroon hover:underline">
@@ -74,16 +77,36 @@ function ProductDetail() {
       </Link>
 
       <div className="mt-4 grid md:grid-cols-2 gap-8">
-        <div className="bg-blush rounded-lg h-96 flex items-center justify-center overflow-hidden">
-          {product.images && product.images[0] && (
-            <img
-              src={product.images[0]}
-              alt={product.name}
-              className="h-full w-full object-cover"
-              onError={(e) => {
-                e.target.style.display = "none";
-              }}
-            />
+        <div>
+          <div className="bg-blush rounded-lg h-96 flex items-center justify-center overflow-hidden">
+            {images[selected] && (
+              <img
+                src={images[selected]}
+                alt={product.name}
+                className="h-full w-full object-cover"
+              />
+            )}
+          </div>
+
+          {images.length > 1 && (
+            <div className="mt-3 flex gap-3">
+              {images.map((img, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  onClick={() => setSelected(index)}
+                  className={`h-20 w-20 rounded overflow-hidden border-2 ${
+                    selected === index ? "border-maroon" : "border-transparent"
+                  }`}
+                >
+                  <img
+                    src={img}
+                    alt={`${product.name} ${index + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
           )}
         </div>
 

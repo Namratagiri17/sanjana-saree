@@ -10,7 +10,7 @@ const emptyForm = {
   fabric: "",
   color: "",
   occasion: "wedding",
-  image: "",
+  images: "",
   stock: "",
 };
 
@@ -32,7 +32,7 @@ function ManageProducts() {
   };
 
   useEffect(() => {
-    //eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadProducts();
   }, []);
 
@@ -52,7 +52,10 @@ function ManageProducts() {
       fabric: form.fabric,
       color: form.color,
       occasion: form.occasion,
-      images: form.image ? [form.image] : [],
+      images: form.images
+        .split(",")
+        .map((img) => img.trim())
+        .filter((img) => img !== ""),
       stock: Number(form.stock),
     };
 
@@ -81,7 +84,7 @@ function ManageProducts() {
       fabric: product.fabric,
       color: product.color,
       occasion: product.occasion,
-      image: product.images?.[0] || "",
+      images: (product.images || []).join(", "),
       stock: product.stock,
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -142,7 +145,20 @@ function ManageProducts() {
         </select>
 
         <input name="stock" type="number" placeholder="Stock" value={form.stock} onChange={handleChange} className="border rounded px-3 py-2" required />
-        <input name="image" placeholder="Image URL" value={form.image} onChange={handleChange} className="md:col-span-2 border rounded px-3 py-2" />
+
+        <div className="md:col-span-2">
+          <input
+            name="images"
+            placeholder="Photos: /images/saree1-1.jpg, /images/saree1-2.jpg, /images/saree1-3.jpg"
+            value={form.images}
+            onChange={handleChange}
+            className="w-full border rounded px-3 py-2"
+          />
+          <p className="mt-1 text-sm text-gray-600">
+            Ek se zyada photo ho to comma (,) laga kar likho. Pehli photo card par dikhegi.
+          </p>
+        </div>
+
         <textarea name="description" placeholder="Description" value={form.description} onChange={handleChange} className="md:col-span-2 border rounded px-3 py-2" rows="3" required />
 
         <div className="md:col-span-2 flex gap-3">
@@ -163,7 +179,7 @@ function ManageProducts() {
             <div>
               <h3 className="font-semibold text-maroon">{p.name}</h3>
               <p className="text-sm text-gray-600">
-                {p.fabric} • {p.color} • {p.occasion} • Stock: {p.stock}
+                {p.fabric} • {p.color} • {p.occasion} • Stock: {p.stock} • Photos: {p.images?.length || 0}
               </p>
               <p className="font-bold text-gold">₹{p.price}</p>
             </div>
