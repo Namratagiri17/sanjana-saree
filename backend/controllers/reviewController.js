@@ -12,6 +12,19 @@ export const getProductReviews = async (req, res) => {
   }
 };
 
+// Homepage ke liye sabse naye reviews
+export const getLatestReviews = async (req, res) => {
+  try {
+    const reviews = await Review.find()
+      .sort({ createdAt: -1 })
+      .limit(6)
+      .populate("product", "name");
+    res.json(reviews);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // Review likhna (login user)
 export const createReview = async (req, res) => {
   try {

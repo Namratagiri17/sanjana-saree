@@ -7,6 +7,7 @@ const emptyForm = {
   name: "",
   description: "",
   price: "",
+  originalPrice: "",
   fabric: "",
   color: "",
   occasion: "wedding",
@@ -49,6 +50,7 @@ function ManageProducts() {
       name: form.name,
       description: form.description,
       price: Number(form.price),
+      originalPrice: form.originalPrice ? Number(form.originalPrice) : 0,
       fabric: form.fabric,
       color: form.color,
       occasion: form.occasion,
@@ -81,6 +83,7 @@ function ManageProducts() {
       name: product.name,
       description: product.description,
       price: product.price,
+      originalPrice: product.originalPrice || "",
       fabric: product.fabric,
       color: product.color,
       occasion: product.occasion,
@@ -134,6 +137,7 @@ function ManageProducts() {
 
         <input name="name" placeholder="Name" value={form.name} onChange={handleChange} className="border rounded px-3 py-2" required />
         <input name="price" type="number" placeholder="Price" value={form.price} onChange={handleChange} className="border rounded px-3 py-2" required />
+        <input name="originalPrice" type="number" placeholder="Original price (optional, discount ke liye)" value={form.originalPrice} onChange={handleChange} className="border rounded px-3 py-2" />
         <input name="fabric" placeholder="Fabric (Silk, Cotton...)" value={form.fabric} onChange={handleChange} className="border rounded px-3 py-2" required />
         <input name="color" placeholder="Color" value={form.color} onChange={handleChange} className="border rounded px-3 py-2" required />
 

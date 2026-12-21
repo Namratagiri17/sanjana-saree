@@ -1,6 +1,7 @@
 import express from "express";
 import {
   getProducts,
+  getBestSellers,
   getProductById,
   createProduct,
   updateProduct,
@@ -11,6 +12,7 @@ import { protect, adminOnly } from "../middleware/authMiddleware.js";
 const router = express.Router();
 
 router.get("/", getProducts);
+router.get("/best-sellers", getBestSellers);
 router.get("/:id", getProductById);
 
 router.post("/", protect, adminOnly, createProduct);
