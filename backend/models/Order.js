@@ -1,5 +1,30 @@
 import mongoose from "mongoose";
 
+export const ORDER_STATUSES = [
+  "Order Placed",
+  "Order Confirmed",
+  "Packed",
+  "Shipped",
+  "Out for Delivery",
+  "Delivered",
+  "Cancelled",
+];
+
+const trackingSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: ORDER_STATUSES, required: true },
+    description: { type: String, required: true, trim: true, maxlength: 300 },
+    updatedBy: { type: String, enum: ["Admin", "System"], required: true },
+    updatedById: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    date: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const orderSchema = new mongoose.Schema(
   {
     user: {
@@ -17,6 +42,7 @@ const orderSchema = new mongoose.Schema(
         name: { type: String, required: true },
         price: { type: Number, required: true },
         quantity: { type: Number, required: true },
+        image: { type: String, default: "" },
       },
     ],
     address: {
@@ -33,11 +59,13 @@ const orderSchema = new mongoose.Schema(
       enum: ["Pending", "Paid"],
       default: "Pending",
     },
+    // "Pending" purane orders ke liye rakha hai, naye orders "Order Placed" se shuru hote hain
     orderStatus: {
       type: String,
-      enum: ["Pending", "Shipped", "Delivered"],
-      default: "Pending",
+      enum: [...ORDER_STATUSES, "Pending"],
+      default: "Order Placed",
     },
+    trackingHistory: { type: [trackingSchema], default: [] },
   },
   { timestamps: true }
 );

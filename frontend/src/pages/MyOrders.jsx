@@ -2,31 +2,28 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import API from "../api";
 import { useAuth } from "../context/AuthContext";
+import { statusClasses, formatDateTime, shortId } from "../utils/orderStatus";
 
 function MyOrders() {
   const { user } = useAuth();
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [orders, setOrders] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
+    if (!user) return;
+    let active = true;
 
-    const fetchOrders = async () => {
-      try {
-        const { data } = await API.get("/orders/my");
-        setOrders(data);
-      } catch {
-        setError("Orders load nahi ho paye.");
-      } finally {
-        setLoading(false);
-      }
+    API.get("/orders/my")
+      .then(({ data }) => {
+        if (active) setOrders(data);
+      })
+      .catch(() => {
+        if (active) setError("Orders load nahi ho paye.");
+      });
+
+    return () => {
+      active = false;
     };
-
-    fetchOrders();
   }, [user]);
 
   if (!user) {
@@ -40,52 +37,87 @@ function MyOrders() {
     );
   }
 
-  if (loading) return <p className="p-8 text-center">Loading orders...</p>;
   if (error) return <p className="p-8 text-center text-red-600">{error}</p>;
+  if (orders === null) return <p className="p-8 text-center">Loading orders...</p>;
 
   return (
-    <div className="max-w-4xl mx-auto p-6">
+    <div className="max-w-4xl mx-auto p-4 md:p-6">
       <h1 className="text-3xl font-bold text-maroon mb-6">My Orders</h1>
 
       {orders.length === 0 ? (
-        <p>Aapne abhi tak koi order nahi kiya hai.</p>
+        <div className="bg-white p-8 rounded-lg shadow text-center">
+          <p className="mb-3">Aapne abhi tak koi order nahi kiya hai.</p>
+          <Link to="/products" className="text-maroon underline">
+            Sarees dekho
+          </Link>
+        </div>
       ) : (
         <div className="space-y-4">
           {orders.map((order) => (
             <div key={order._id} className="bg-white p-4 rounded-lg shadow">
-              <div className="flex justify-between flex-wrap gap-2">
-                <p className="text-sm text-gray-600">
-                  Order ID: {order._id}
-                </p>
-                <span className="px-3 py-1 rounded bg-blush text-maroon text-sm font-semibold">
+              <div className="flex flex-wrap justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-maroon">
+                    Order #{shortId(order._id)}
+                  </p>
+                  <p className="text-sm text-gray-600">
+                    Placed on {formatDateTime(order.createdAt)}
+                  </p>
+                </div>
+                <span
+                  className={`px-3 py-1 rounded text-sm font-semibold h-fit ${statusClasses(
+                    order.orderStatus
+                  )}`}
+                >
                   {order.orderStatus}
                 </span>
               </div>
 
-              <div className="mt-3 space-y-1">
+              <div className="mt-3 space-y-3">
                 {order.items.map((item) => (
-                  <div key={item._id} className="flex justify-between">
-                    <span>
-                      {item.name} × {item.quantity}
-                    </span>
-                    <span>₹{item.price * item.quantity}</span>
+                  <div key={item._id} className="flex items-center gap-3">
+                    <div className="h-16 w-16 rounded bg-blush overflow-hidden flex-shrink-0">
+                      {item.image && (
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          className="h-full w-full object-cover"
+                          onError={(e) => {
+                            e.target.style.display = "none";
+                          }}
+                        />
+                      )}
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-medium">{item.name}</p>
+                      <p className="text-sm text-gray-600">
+                        Qty: {item.quantity} × ₹{item.price}
+                      </p>
+                    </div>
+                    <p className="font-semibold">₹{item.price * item.quantity}</p>
                   </div>
                 ))}
               </div>
 
               <hr className="my-3" />
 
-              <div className="flex justify-between flex-wrap gap-2 text-sm">
-                <span>Payment: {order.paymentMethod} ({order.paymentStatus})</span>
-                <span className="font-bold text-base">
-                  Total: ₹{order.totalAmount}
-                </span>
-              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="text-sm text-gray-700">
+                  <p>
+                    Payment: {order.paymentMethod} ({order.paymentStatus})
+                  </p>
+                  <p className="font-bold text-base">
+                    Total: ₹{order.totalAmount}
+                  </p>
+                </div>
 
-              <p className="mt-2 text-sm text-gray-600">
-                Deliver to: {order.address.name}, {order.address.street},{" "}
-                {order.address.city} - {order.address.pincode}
-              </p>
+                <Link
+                  to={`/orders/${order._id}/track`}
+                  className="bg-maroon text-cream px-5 py-2 rounded hover:bg-gold"
+                >
+                  Track Order
+                </Link>
+              </div>
             </div>
           ))}
         </div>

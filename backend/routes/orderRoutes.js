@@ -2,6 +2,7 @@ import express from "express";
 import {
   createOrder,
   getMyOrders,
+  getOrderTracking,
   getAllOrders,
   updateOrderStatus,
 } from "../controllers/orderController.js";
@@ -11,6 +12,7 @@ const router = express.Router();
 
 router.post("/", protect, createOrder);
 router.get("/my", protect, getMyOrders);
+router.get("/:id/tracking", protect, getOrderTracking);
 router.get("/", protect, adminOnly, getAllOrders);
 router.put("/:id", protect, adminOnly, updateOrderStatus);
 
