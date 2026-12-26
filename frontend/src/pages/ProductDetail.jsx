@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import API from "../api";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
+import RelatedSarees from "../components/RelatedSarees";
 
 function ProductDetail() {
   const { id } = useParams();
@@ -43,6 +44,12 @@ function ProductDetail() {
     fetchProduct();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadReviews();
+  }, [id]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelected(0);
   }, [id]);
 
   const handleReviewSubmit = async (e) => {
@@ -138,7 +145,7 @@ function ProductDetail() {
           </button>
         </div>
       </div>
-
+    <RelatedSarees key={product._id} product={product} />
       <div className="mt-10">
         <h2 className="text-2xl font-bold text-maroon mb-4">Reviews</h2>
 
