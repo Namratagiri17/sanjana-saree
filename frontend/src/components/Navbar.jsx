@@ -117,8 +117,12 @@ function Navbar() {
 
   if (user) links.push({ label: "My Orders", to: "/orders" });
   if (user?.role === "admin") {
-    links.push({ label: "Manage Sarees", to: "/admin/products" });
+    links.push({ label: "Dashboard", to: "/admin" });
+    links.push({ label: "Manage Products", to: "/admin/products" });
     links.push({ label: "Manage Orders", to: "/admin/orders" });
+    links.push({ label: "Inventory", to: "/admin/inventory" });
+    links.push({ label: "Sales Analytics", to: "/admin/analytics" });
+    links.push({ label: "Customers", to: "/admin/customers" });
   }
 
   return (
@@ -155,7 +159,14 @@ function Navbar() {
 
             {user ? (
               <div className="hidden sm:flex items-center gap-3 text-sm">
-                <span className="text-gold">Hi, {user.name}</span>
+                <span className="text-gold">
+                  Hi, {user.name}
+                  {user.role === "admin" && (
+                    <span className="ml-2 bg-gold text-maroon text-xs font-bold px-2 py-0.5 rounded">
+                      ADMIN
+                    </span>
+                  )}
+                </span>
                 <button onClick={handleLogout} className="hover:text-gold">
                   Logout
                 </button>

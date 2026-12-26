@@ -14,6 +14,10 @@ import About from "./pages/About";
 import Contact from "./pages/Contact";
 import ManageProducts from "./pages/admin/ManageProducts";
 import ManageOrders from "./pages/admin/ManageOrders";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import Inventory from "./pages/admin/Inventory";
+import SalesAnalytics from "./pages/admin/SalesAnalytics";
+import Customers from "./pages/admin/Customers";
 
 function App() {
   return (
@@ -34,6 +38,10 @@ function App() {
         <Route path="/contact" element={<Contact />} />
         <Route path="/admin/products" element={<ManageProducts />} />
         <Route path="/admin/orders" element={<ManageOrders />} />
+        <Route path="/admin" element={<AdminDashboard />} />
+        <Route path="/admin/inventory" element={<Inventory />} />
+        <Route path="/admin/analytics" element={<SalesAnalytics />} />
+        <Route path="/admin/customers" element={<Customers />} />
       </Routes>
     </div>
   );
