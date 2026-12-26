@@ -135,8 +135,8 @@ function TrackOrder() {
             <p className="font-semibold">This order has been cancelled.</p>
             {cancelEntry && (
               <p className="text-sm mt-1">
-                Cancelled on {formatDateTime(cancelEntry.date)}.{" "}
-                {cancelEntry.description}
+                Cancelled on {formatDateTime(cancelEntry.date)} by{" "}
+                {cancelEntry.updateBy}. {cancelEntry.description}
               </p>
             )}
           </div>
@@ -198,6 +198,20 @@ function TrackOrder() {
               </li>
             ))}
           </ol>
+          {cancelled && cancelEntry && (
+            <div className="flex gap-4 mt-1">
+              <div className="h-9 w-9 rounded-full bg-red-600 text-white flex items-center justify-center font-bold flex-shrink-0">
+                ✕
+              </div>
+              <div>
+                <p className="font-semibold text-red-700">Order Cancelled</p>
+                <p className="text-sm text-gray-600">{cancelEntry.description}</p>
+                <p className="text-xs text-gray-500 mt-1">
+                  {formatDateTime(cancelEntry.date)} • by {cancelEntry.updatedBy}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="space-y-6">

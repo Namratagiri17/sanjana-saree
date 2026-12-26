@@ -105,6 +105,12 @@ function OrderCard({ order, onUpdate }) {
         </label>
       </div>
 
+{order.orderStatus === "Cancelled" && order.cancelledAt && (
+        <p className="mt-3 text-sm text-red-700">
+          Cancelled by {order.cancelledBy || "Admin"} on{" "}
+          {formatDateTime(order.cancelledAt)}
+        </p>
+      )}
       <div className="mt-4 p-3 rounded bg-cream border">
         {order.allowedNext.length === 0 ? (
           <p className="text-sm text-gray-600">

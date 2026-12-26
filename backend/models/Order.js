@@ -14,7 +14,11 @@ const trackingSchema = new mongoose.Schema(
   {
     status: { type: String, enum: ORDER_STATUSES, required: true },
     description: { type: String, required: true, trim: true, maxlength: 300 },
-    updatedBy: { type: String, enum: ["Admin", "System"], required: true },
+    updatedBy: {
+      type: String,
+      enum: ["Admin", "System", "Customer"],
+      required: true,
+    },
     updatedById: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -65,7 +69,9 @@ const orderSchema = new mongoose.Schema(
       enum: [...ORDER_STATUSES, "Pending"],
       default: "Order Placed",
     },
-    trackingHistory: { type: [trackingSchema], default: [] },
+    cancelledAt: { type: Date, default: null },
+    cancelledBy: { type: String, enum: ["Customer", "Admin"], default: null },
+    stockRestored: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

@@ -13,35 +13,126 @@ const STATUS_DESCRIPTIONS = {
 };
 
 const FLOW = ORDER_STATUSES.filter((s) => s !== "Cancelled");
-const CANCELLABLE_FROM = ["Order Placed", "Order Confirmed", "Packed"];
 
-// Current status se agla kaunsa status allowed hai
+// Admin Packed tak cancel kar sakta hai, customer sirf Packed se pehle
+const ADMIN_CANCELLABLE = ["Order Placed", "Order Confirmed", "Packed"];
+const CUSTOMER_CANCELLABLE = ["Order Placed", "Order Confirmed"];
+
+const normalize = (status) => (status === "Pending" ? "Order Placed" : status);
+
+// Current status se agla kaunsa status admin ke liye allowed hai
 const getAllowedNext = (current) => {
-  const normalized = current === "Pending" ? "Order Placed" : current;
-  if (normalized === "Delivered" || normalized === "Cancelled") return [];
-  const index = FLOW.indexOf(normalized);
+  const status = normalize(current);
+  if (status === "Delivered" || status === "Cancelled") return [];
+  const index = FLOW.indexOf(status);
   const next = [];
   if (index !== -1 && index < FLOW.length - 1) next.push(FLOW[index + 1]);
-  if (CANCELLABLE_FROM.includes(normalized)) next.push("Cancelled");
+  if (ADMIN_CANCELLABLE.includes(status)) next.push("Cancelled");
   return next;
 };
 
-// Order ko response ke liye taiyar karta hai (purane orders ke liye history bhi banata hai)
+const initialEntry = (order) => ({
+  status: "Order Placed",
+  description: STATUS_DESCRIPTIONS["Order Placed"],
+  updatedBy: "System",
+  date: order.createdAt,
+});
+
+// Order ko response ke liye taiyar karta hai
 const withTracking = (order) => {
   const obj = order.toObject();
-  if (obj.orderStatus === "Pending") obj.orderStatus = "Order Placed";
+  obj.orderStatus = normalize(obj.orderStatus);
   if (!obj.trackingHistory || obj.trackingHistory.length === 0) {
-    obj.trackingHistory = [
-      {
-        status: "Order Placed",
-        description: STATUS_DESCRIPTIONS["Order Placed"],
-        updatedBy: "System",
-        date: obj.createdAt,
-      },
-    ];
+    obj.trackingHistory = [initialEntry(obj)];
   }
   obj.allowedNext = getAllowedNext(obj.orderStatus);
+  obj.canCancel = CUSTOMER_CANCELLABLE.includes(obj.orderStatus);
   return obj;
+};
+
+/*
+  Order cancel karne ka ek hi safe tareeka (customer aur admin dono ke liye).
+  Order padhna, status badalna, tracking entry jodna aur stock wapas karna
+  ek hi transaction mein hota hai. Agar koi aur us waqt order badal de
+  (jaise admin Packed kar de), to transaction dobara chalta hai aur naya
+  status dekhkar cancel mana kar deta hai. Stock sirf ek baar wapas aata hai.
+*/
+const cancelOrderAtomically = async ({
+  orderId,
+  ownerId,
+  allowedFrom,
+  actor,
+  actorId,
+  description,
+}) => {
+  const session = await mongoose.startSession();
+  let outcome = { status: "not_found" };
+
+  try {
+    await session.withTransaction(async () => {
+      outcome = { status: "not_found" };
+
+      const filter = { _id: orderId };
+      if (ownerId) filter.user = ownerId;
+
+      const doc = await Order.findOne(filter).session(session);
+      if (!doc) return;
+
+      const current = normalize(doc.orderStatus);
+      if (!allowedFrom.includes(current)) {
+        outcome = { status: "not_allowed", current };
+        return;
+      }
+
+      const now = new Date();
+      const entries = [];
+      if (doc.trackingHistory.length === 0) entries.push(initialEntry(doc));
+      entries.push({
+        status: "Cancelled",
+        description,
+        updatedBy: actor,
+        updatedById: actorId,
+        date: now,
+      });
+
+      const updated = await Order.findOneAndUpdate(
+        {
+          _id: doc._id,
+          orderStatus: doc.orderStatus,
+          stockRestored: { $ne: true },
+        },
+        {
+          $set: {
+            orderStatus: "Cancelled",
+            cancelledAt: now,
+            cancelledBy: actor,
+            stockRestored: true,
+          },
+          $push: { trackingHistory: { $each: entries } },
+        },
+        { new: true, session }
+      );
+
+      if (!updated) {
+        outcome = { status: "changed" };
+        return;
+      }
+
+      for (const item of doc.items) {
+        await Product.updateOne(
+          { _id: item.product },
+          { $inc: { stock: item.quantity } },
+          { session }
+        );
+      }
+
+      outcome = { status: "ok", order: updated };
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return outcome;
 };
 
 // Naya order place karna (login user)
@@ -147,6 +238,60 @@ export const getOrderTracking = async (req, res) => {
   }
 };
 
+// Customer apna order cancel kare (sirf Packed se pehle)
+export const cancelMyOrder = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+
+    const outcome = await cancelOrderAtomically({
+      orderId: id,
+      ownerId: req.user._id,
+      allowedFrom: CUSTOMER_CANCELLABLE,
+      actor: "Customer",
+      actorId: req.user._id,
+      description: "Order cancelled by the customer.",
+    });
+
+    if (outcome.status === "not_found") {
+      return res.status(404).json({ message: "Order not found" });
+    }
+
+    if (outcome.status === "changed") {
+      return res.status(409).json({
+        message: "Order was just updated. Please refresh and try again.",
+      });
+    }
+
+    if (outcome.status === "not_allowed") {
+      const messages = {
+        Cancelled: "This order is already cancelled.",
+        Delivered: "Sorry, a delivered order cannot be cancelled.",
+      };
+      return res.status(400).json({
+        message:
+          messages[outcome.current] ||
+          "Sorry, this order cannot be cancelled because it has already been packed.",
+      });
+    }
+
+    const order = withTracking(outcome.order);
+    res.json({
+      message: "Your order has been cancelled successfully.",
+      note:
+        order.paymentStatus === "Paid"
+          ? "No refund has been processed automatically. The shop will contact you about the payment."
+          : "",
+      order,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // Saare orders dekhna (admin), status filter aur order ID search ke saath
 export const getAllOrders = async (req, res) => {
   try {
@@ -180,13 +325,9 @@ export const getAllOrders = async (req, res) => {
 export const updateOrderStatus = async (req, res) => {
   try {
     const { orderStatus, paymentStatus, description } = req.body;
+    const { id } = req.params;
 
-    if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.status(404).json({ message: "Order not found" });
-    }
-
-    const order = await Order.findById(req.params.id);
-    if (!order) {
+    if (!mongoose.isValidObjectId(id)) {
       return res.status(404).json({ message: "Order not found" });
     }
 
@@ -194,71 +335,96 @@ export const updateOrderStatus = async (req, res) => {
       return res.status(400).json({ message: "Nothing to update" });
     }
 
-    let cancelled = false;
+    if (paymentStatus && !["Pending", "Paid"].includes(paymentStatus)) {
+      return res.status(400).json({ message: "Invalid payment status" });
+    }
 
     if (orderStatus) {
       if (!ORDER_STATUSES.includes(orderStatus)) {
         return res.status(400).json({ message: "Invalid order status" });
       }
 
-      if (order.orderStatus === "Pending") order.orderStatus = "Order Placed";
-
-      if (order.trackingHistory.length === 0) {
-        order.trackingHistory.push({
-          status: "Order Placed",
-          description: STATUS_DESCRIPTIONS["Order Placed"],
-          updatedBy: "System",
-          date: order.createdAt,
-        });
+      const order = await Order.findById(id);
+      if (!order) {
+        return res.status(404).json({ message: "Order not found" });
       }
 
-      if (orderStatus === order.orderStatus) {
+      const current = normalize(order.orderStatus);
+
+      if (orderStatus === current) {
         return res
           .status(400)
           .json({ message: "Order is already in this status" });
       }
 
-      const allowed = getAllowedNext(order.orderStatus);
-      if (!allowed.includes(orderStatus)) {
+      if (!getAllowedNext(current).includes(orderStatus)) {
         return res.status(400).json({
-          message: `Cannot change status from ${order.orderStatus} to ${orderStatus}`,
+          message: `Cannot change status from ${current} to ${orderStatus}`,
         });
       }
 
       const note =
         typeof description === "string" ? description.trim().slice(0, 300) : "";
 
-      order.orderStatus = orderStatus;
-      order.trackingHistory.push({
-        status: orderStatus,
-        description: note || STATUS_DESCRIPTIONS[orderStatus],
-        updatedBy: "Admin",
-        updatedById: req.user._id,
-        date: new Date(),
-      });
+      if (orderStatus === "Cancelled") {
+        const outcome = await cancelOrderAtomically({
+          orderId: id,
+          allowedFrom: ADMIN_CANCELLABLE,
+          actor: "Admin",
+          actorId: req.user._id,
+          description: note || "Order cancelled by the shop.",
+        });
 
-      cancelled = orderStatus === "Cancelled";
+        if (outcome.status === "not_found") {
+          return res.status(404).json({ message: "Order not found" });
+        }
+        if (outcome.status === "changed" || outcome.status === "not_allowed") {
+          return res.status(409).json({
+            message: "Order was just updated. Please refresh and try again.",
+          });
+        }
+      } else {
+        const entries = [];
+        if (order.trackingHistory.length === 0) entries.push(initialEntry(order));
+        entries.push({
+          status: orderStatus,
+          description: note || STATUS_DESCRIPTIONS[orderStatus],
+          updatedBy: "Admin",
+          updatedById: req.user._id,
+          date: new Date(),
+        });
+
+        // Sirf tab badlega jab status abhi bhi wahi ho jo humne padha tha
+        const updated = await Order.findOneAndUpdate(
+          { _id: id, orderStatus: order.orderStatus },
+          {
+            $set: { orderStatus },
+            $push: { trackingHistory: { $each: entries } },
+          },
+          { new: true }
+        );
+
+        if (!updated) {
+          return res.status(409).json({
+            message: "Order was just updated. Please refresh and try again.",
+          });
+        }
+      }
     }
 
     if (paymentStatus) {
-      if (!["Pending", "Paid"].includes(paymentStatus)) {
-        return res.status(400).json({ message: "Invalid payment status" });
-      }
-      order.paymentStatus = paymentStatus;
-    }
-
-    await order.save();
-
-    // Cancel hone par stock wapas add karna
-    if (cancelled) {
-      for (const item of order.items) {
-        await Product.findByIdAndUpdate(item.product, {
-          $inc: { stock: item.quantity },
-        });
+      const paid = await Order.findByIdAndUpdate(
+        id,
+        { $set: { paymentStatus } },
+        { new: true }
+      );
+      if (!paid) {
+        return res.status(404).json({ message: "Order not found" });
       }
     }
 
-    res.json(withTracking(order));
+    const fresh = await Order.findById(id);
+    res.json(withTracking(fresh));
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
