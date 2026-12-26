@@ -72,6 +72,7 @@ const orderSchema = new mongoose.Schema(
     cancelledAt: { type: Date, default: null },
     cancelledBy: { type: String, enum: ["Customer", "Admin"], default: null },
     stockRestored: { type: Boolean, default: false },
+    trackingHistory: {type: [trackingSchema], default: []},
   },
   { timestamps: true }
 );

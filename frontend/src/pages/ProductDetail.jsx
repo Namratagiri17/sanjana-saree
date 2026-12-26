@@ -42,8 +42,6 @@ function ProductDetail() {
     };
 
     fetchProduct();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadReviews();
   }, [id]);
 
   useEffect(() => {
@@ -76,6 +74,8 @@ function ProductDetail() {
   if (error) return <p className="p-8 text-center text-red-600">{error}</p>;
 
   const images = product.images || [];
+  // Chuni hui photo ka color. Save nahi hai to saree ka normal color
+  const shownColor = product.imageColors?.[selected]?.trim() || product.color;
 
   return (
     <div className="max-w-5xl mx-auto p-6">
@@ -129,7 +129,7 @@ function ProductDetail() {
 
           <div className="mt-4 space-y-1 text-gray-700">
             <p>Fabric: {product.fabric}</p>
-            <p>Color: {product.color}</p>
+            <p>Color: {shownColor}</p>
             <p className="capitalize">Occasion: {product.occasion}</p>
             <p>
               {product.stock > 0 ? `In stock (${product.stock})` : "Out of stock"}

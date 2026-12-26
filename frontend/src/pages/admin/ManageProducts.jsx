@@ -12,8 +12,15 @@ const emptyForm = {
   color: "",
   occasion: "wedding",
   images: "",
+  imageColors: "",
   stock: "",
 };
+
+const splitList = (text) =>
+  text
+    .split(",")
+    .map((x) => x.trim())
+    .filter((x) => x !== "");
 
 function ManageProducts() {
   const { user } = useAuth();
@@ -41,10 +48,20 @@ function ManageProducts() {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
+  const imageList = splitList(form.images);
+  const colorList = splitList(form.imageColors);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setMessage("");
+
+    if (colorList.length > 0 && colorList.length !== imageList.length) {
+      setError(
+        `Photos ${imageList.length} hain, lekin photo colors ${colorList.length} hain. Dono ki ginti barabar honi chahiye.`
+      );
+      return;
+    }
 
     const payload = {
       name: form.name,
@@ -54,10 +71,8 @@ function ManageProducts() {
       fabric: form.fabric,
       color: form.color,
       occasion: form.occasion,
-      images: form.images
-        .split(",")
-        .map((img) => img.trim())
-        .filter((img) => img !== ""),
+      images: imageList,
+      imageColors: colorList,
       stock: Number(form.stock),
     };
 
@@ -88,6 +103,7 @@ function ManageProducts() {
       color: product.color,
       occasion: product.occasion,
       images: (product.images || []).join(", "),
+      imageColors: (product.imageColors || []).join(", "),
       stock: product.stock,
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -121,11 +137,15 @@ function ManageProducts() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto p-6">
+    <div className="max-w-6xl mx-auto p-4 md:p-6">
       <h1 className="text-3xl font-bold text-maroon mb-6">Manage Sarees</h1>
 
-      {message && <p className="mb-4 text-green-700">{message}</p>}
-      {error && <p className="mb-4 text-red-600">{error}</p>}
+      {message && (
+        <p className="mb-4 p-3 rounded bg-green-100 text-green-800">{message}</p>
+      )}
+      {error && (
+        <p className="mb-4 p-3 rounded bg-red-100 text-red-700">{error}</p>
+      )}
 
       <form
         onSubmit={handleSubmit}
@@ -139,7 +159,7 @@ function ManageProducts() {
         <input name="price" type="number" placeholder="Price" value={form.price} onChange={handleChange} className="border rounded px-3 py-2" required />
         <input name="originalPrice" type="number" placeholder="Original price (optional, discount ke liye)" value={form.originalPrice} onChange={handleChange} className="border rounded px-3 py-2" />
         <input name="fabric" placeholder="Fabric (Silk, Cotton...)" value={form.fabric} onChange={handleChange} className="border rounded px-3 py-2" required />
-        <input name="color" placeholder="Color" value={form.color} onChange={handleChange} className="border rounded px-3 py-2" required />
+        <input name="color" placeholder="Color (pehli photo ka color)" value={form.color} onChange={handleChange} className="border rounded px-3 py-2" required />
 
         <select name="occasion" value={form.occasion} onChange={handleChange} className="border rounded px-3 py-2">
           <option value="wedding">Wedding</option>
@@ -163,6 +183,37 @@ function ManageProducts() {
           </p>
         </div>
 
+        <div className="md:col-span-2">
+          <input
+            name="imageColors"
+            placeholder="Photo colors: Green, Orange, Red, Pink"
+            value={form.imageColors}
+            onChange={handleChange}
+            className="w-full border rounded px-3 py-2"
+          />
+          <p className="mt-1 text-sm text-gray-600">
+            Har photo ka color, usi order mein jisme upar photos likhi hain. Pehla color upar wale
+            Color field ke barabar rakho. Khaali chhodoge to saari photos par wahi Color dikhega.
+          </p>
+
+          {imageList.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {imageList.map((img, i) => (
+                <span
+                  key={`${img}-${i}`}
+                  className={`text-xs px-2 py-1 rounded border ${
+                    colorList.length > 0 && !colorList[i]
+                      ? "border-red-400 text-red-700 bg-red-50"
+                      : "border-maroon text-maroon bg-cream"
+                  }`}
+                >
+                  Photo {i + 1} → {colorList[i] || "—"}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
         <textarea name="description" placeholder="Description" value={form.description} onChange={handleChange} className="md:col-span-2 border rounded px-3 py-2" rows="3" required />
 
         <div className="md:col-span-2 flex gap-3">
@@ -178,21 +229,42 @@ function ManageProducts() {
       </form>
 
       <div className="space-y-3">
-        {products.map((p) => (
-          <div key={p._id} className="bg-white p-4 rounded-lg shadow flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-semibold text-maroon">{p.name}</h3>
-              <p className="text-sm text-gray-600">
-                {p.fabric} • {p.color} • {p.occasion} • Stock: {p.stock} • Photos: {p.images?.length || 0}
-              </p>
-              <p className="font-bold text-gold">₹{p.price}</p>
+        {products.map((p) => {
+          const photoCount = p.images?.length || 0;
+          const colorCount = p.imageColors?.length || 0;
+          const needsColors = photoCount > 1 && colorCount !== photoCount;
+
+          return (
+            <div
+              key={p._id}
+              className="bg-white p-4 rounded-lg shadow flex flex-wrap items-center justify-between gap-3"
+            >
+              <div>
+                <h3 className="font-semibold text-maroon">{p.name}</h3>
+                <p className="text-sm text-gray-600">
+                  {p.fabric} • {p.color} • {p.occasion} • Stock: {p.stock} • Photos: {photoCount}
+                </p>
+                <p className="font-bold text-gold">₹{p.price}</p>
+                {photoCount > 1 &&
+                  (needsColors ? (
+                    <p className="text-xs text-red-600 font-semibold">
+                      ⚠ Photo colors set nahi ({colorCount}/{photoCount}). Edit karke bharo.
+                    </p>
+                  ) : (
+                    <p className="text-xs text-green-700">Photo colors set ✓</p>
+                  ))}
+              </div>
+              <div className="flex gap-3">
+                <button onClick={() => handleEdit(p)} className="text-maroon underline">
+                  Edit
+                </button>
+                <button onClick={() => handleDelete(p._id)} className="text-red-600 underline">
+                  Delete
+                </button>
+              </div>
             </div>
-            <div className="flex gap-3">
-              <button onClick={() => handleEdit(p)} className="text-maroon underline">Edit</button>
-              <button onClick={() => handleDelete(p._id)} className="text-red-600 underline">Delete</button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

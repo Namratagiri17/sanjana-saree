@@ -14,6 +14,8 @@ const productSchema = new mongoose.Schema(
       required: true,
     },
     images: [{ type: String }],
+    // Har photo ka color, photos ke order mein (jaise ["Green", "Orange", "Red"])
+    imageColors: [{ type: String, trim: true }],
     stock: { type: Number, required: true, default: 0 },
   },
   { timestamps: true }
