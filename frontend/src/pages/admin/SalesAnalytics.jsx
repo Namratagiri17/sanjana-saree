@@ -4,7 +4,7 @@ import { formatRupees, rangeParams, rangeTitle } from "../../utils/adminHelpers"
 import AdminOnly from "../../components/admin/AdminOnly";
 import AdminNav from "../../components/admin/AdminNav";
 import DateFilter from "../../components/admin/DateFilter";
-import SalesChart from "../../components/admin/Saleschart";
+import SalesChart from "../../components/admin/SalesChart";
 
 const PERIODS = [
   ["daily", "Daily"],
